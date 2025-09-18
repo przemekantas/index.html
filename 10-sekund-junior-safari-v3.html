@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <title>10 sekund junior — Safari v3</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <style>
+    :root{
+      --bg:#0f1222;
+      --card:#181c34;
+      --accent:#6ee7ff;
+      --accent2:#9bff96;
+      --text:#f7f8ff;
+      --muted:#cfd3ff;
+    }
+    *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
+    html,body{height:100%;}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif;
+      background: radial-gradient(1200px 600px at 50% -10%, #1c2150 0%, var(--bg) 50%);
+      color: var(--text);
+      display:flex;align-items:stretch;justify-content:center;
+    }
+    .app{
+      width:100%;max-width:720px;padding:16px;display:flex;flex-direction:column;gap:12px;
+      min-height:100vh;
+      padding-bottom: calc(90px + env(safe-area-inset-bottom)); /* miejsce na dock */
+    }
+    .row{display:flex;gap:12px;align-items:center}
+    .card{
+      background: #1a1f3c;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius:16px;
+      padding:16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    }
+    .header{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+    .title{font-weight:800;letter-spacing:0.2px}
+    .subtitle{color:var(--muted);font-size:14px}
+    .question{font-size: clamp(20px, 3.8vw, 28px);line-height:1.25;font-weight:700;margin:0;}
+    .timerWrap{display:flex;align-items:center;justify-content:center;gap:16px;}
+    .timer{
+      width:120px;height:120px;border-radius:50%;
+      background: conic-gradient(var(--accent) 0deg, var(--accent) var(--deg), rgba(255,255,255,0.08) var(--deg));
+      display:flex;align-items:center;justify-content:center;
+      border:1px solid rgba(255,255,255,0.15);
+      box-shadow: inset 0 0 30px rgba(0,0,0,0.35);
+      transition: background 0.1s linear;
+    }
+    .timer span{font-size:36px;font-weight:800}
+    .playerCurrent{padding:10px 14px;border-radius:12px;background:rgba(110,231,255,0.1);border:1px solid rgba(110,231,255,0.25);font-weight:700;}
+    .players{display:grid;grid-template-columns: repeat(3,1fr); gap:8px}
+    .player{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px;border-radius:12px;background:#161a33;border:1px solid rgba(255,255,255,0.08);}
+    .player .name{font-weight:700}
+    .score{font-size:22px;font-weight:800;color: var(--accent2);}
+    /* Sticky bottom controls */
+    .controlsWrap{
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      display:flex;justify-content:center;
+      z-index: 99999; /* nad wszystkim */
+      pointer-events: none; /* tło nie klikalne */
+    }
+    .controls{
+      pointer-events: auto; /* same przyciski klikalne */
+      width:100%; max-width:720px;
+      background: rgba(14,16,34,0.96);
+      border-top: 1px solid rgba(255,255,255,0.12);
+      backdrop-filter: none;
+      display:grid;grid-template-columns:1fr 1fr; gap:8px;
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    }
+    button{
+      -webkit-appearance: none; appearance: none;
+      cursor:pointer;
+      font:inherit;background:#22284d;color:var(--text);border:1px solid rgba(255,255,255,0.12);
+      padding:16px;border-radius:14px;font-weight:800;letter-spacing:0.3px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+      touch-action: manipulation;
+      pointer-events: auto;
+    }
+    button.big{font-size:18px;padding:20px}
+    button.ok{background:rgba(60,160,120,0.2); border-color:rgba(124,255,178,0.5)}
+    button.fail{background:rgba(160,60,60,0.2); border-color:rgba(255,107,107,0.5)}
+    button.next{grid-column: span 2; background:linear-gradient(180deg, rgba(110,231,255,0.25), rgba(110,231,255,0.15)); border-color:rgba(110,231,255,0.5)}
+    button[disabled]{opacity:0.55; filter:saturate(0.8)}
+    .footer{color:#9aa1ff80; font-size:12px; text-align:center; padding-bottom: 8px}
+    .chips{display:flex;gap:6px;flex-wrap:wrap}
+    .chip{font-size:12px;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1)}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card header">
+      <div>
+        <div class="title">10 sekund junior</div>
+        <div class="subtitle">Safari v3 • Dokowany pasek z przyciskami, zgodny z iOS.</div>
+      </div>
+      <div id="currentPlayer" class="playerCurrent">Tura: —</div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
+        <div class="timer" id="timer" style="--deg: 360deg"><span id="timeLeft">10</span></div>
+        <div style="flex:1;min-width:220px;">
+          <p id="question" class="question">Kliknij „Następny gracz”, aby rozpocząć.</p>
+          <div class="chips" id="statusChips"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="players" id="players"></div>
+    </div>
+
+    <div class="footer">Na iPhone zalecane: udostępnij → „Dodaj do ekranu początkowego” (pełny ekran bez paska Safari).</div>
+  </div>
+
+  <!-- Sticky bottom controls (always on top) -->
+  <div class="controlsWrap" aria-live="polite">
+    <div class="controls" id="controlsBar">
+      <button type="button" class="ok big" id="btnOk" aria-label="Udało się">✅ Udało się</button>
+      <button type="button" class="fail big" id="btnFail" aria-label="Nie udało się">❌ Nie udało się</button>
+      <button type="button" class="next big" id="btnNext" aria-label="Następny gracz">Następny gracz ➜</button>
+    </div>
+  </div>
+
+  <script>
+  (function(){
+    // --- Konfiguracja ---
+    const DURATION = 10;
+    const players = ["Igor","Julka","Laura"];
+    const questions = [
+      "Wymień 3 imiona na literę K",
+      "Wymień 3 rzeczy, których używa się w kuchni",
+      "Wymień 3 kolory tęczy",
+      "Wymień 3 owoce koloru czerwonego",
+      "Wymień 3 warzywa korzeniowe",
+      "Wymień 3 zwierzęta, które potrafią latać",
+      "Wymień 3 zabawki",
+      "Wymień 3 sporty z piłką",
+      "Wymień 3 pojazdy, które mają koła",
+      "Wymień 3 rzeczy, które bierzesz na plażę",
+      "Wymień 3 napoje",
+      "Wymień 3 miesiące letnie",
+      "Wymień 3 pory dnia",
+      "Wymień 3 przedmioty szkolne",
+      "Wymień 3 rzeczy, które są miękkie",
+      "Wymień 3 zwierzęta domowe",
+      "Wymień 3 ptaki",
+      "Wymień 3 rzeczy, które świecą",
+      "Wymień 3 rzeczy, które mają kształt koła",
+      "Wymień 3 słodycze",
+      "Wymień 3 smaki lodów",
+      "Wymień 3 instrumenty muzyczne",
+      "Wymień 3 zawody",
+      "Wymień 3 kraje europejskie",
+      "Wymień 3 rzeczy w plecaku",
+      "Wymień 3 rzeczy w łazience",
+      "Wymień 3 rzeczy w salonie",
+      "Wymień 3 zwierzęta z farmy",
+      "Wymień 3 ryby",
+      "Wymień 3 rzeczy z papieru",
+      "Wymień 3 rzeczy drewniane",
+      "Wymień 3 kształty geometryczne",
+      "Wymień 3 bohaterów bajek",
+      "Wymień 3 rodzaje pogody",
+      "Wymień 3 rzeczy, które można dmuchać",
+      "Wymień 3 rzeczy, które można ciąć nożyczkami",
+      "Wymień 3 rzeczy, które hałasują",
+      "Wymień 3 zwierzęta w zoo",
+      "Wymień 3 rzeczy, które pachną ładnie",
+      "Wymień 3 owoce tropikalne",
+      "Wymień 3 rzeczy do rysowania",
+      "Wymień 3 kolory, które powstają z mieszania",
+      "Wymień 3 rzeczy, które mają koła zębate",
+      "Wymień 3 ubrania zimowe",
+      "Wymień 3 ubrania letnie",
+      "Wymień 3 rzeczy na piknik",
+      "Wymień 3 rzeczy, które używasz rano",
+      "Wymień 3 rzeczy do sprzątania",
+      "Wymień 3 zwierzęta morskie",
+      "Wymień 3 rzeczy w kuchennych szufladach",
+      "Wymień 3 rodzaje pieczywa",
+      "Wymień 3 święta",
+      "Wymień 3 pojazdy, które pływają",
+      "Wymień 3 miejsca w mieście",
+      "Wymień 3 rzeczy z gumy",
+      "Wymień 3 przedmioty z metalu",
+      "Wymień 3 gry planszowe",
+      "Wymień 3 rzeczy, które można liczyć",
+      "Wymień 3 rzeczy, które mają baterie",
+      "Wymień 3 warzywa zielone",
+      "Wymień 3 zwierzęta szybkie",
+      "Wymień 3 zwierzęta wolne",
+      "Wymień 3 owoce żółte",
+      "Wymień 3 rzeczy, które można ugotować",
+      "Wymień 3 rzeczy, które można upiec",
+      "Wymień 3 rzeczy do krojenia",
+      "Wymień 3 dźwięki, które wydaje kot",
+      "Wymień 3 dźwięki, które wydaje pies",
+      "Wymień 3 rzeczy, które są gorące",
+      "Wymień 3 rzeczy, które są zimne",
+      "Wymień 3 rzeczy, które są słone",
+      "Wymień 3 rzeczy, które są słodkie",
+      "Wymień 3 planety",
+      "Wymień 3 miejsca na wakacje",
+      "Wymień 3 kolory świateł drogowych",
+      "Wymień 3 rzeczy, które można nadmuchać",
+      "Wymień 3 rzeczy, które można zakręcić",
+      "Wymień 3 rzeczy, które pływają",
+      "Wymień 3 rzeczy, które toną",
+      "Wymień 3 rzeczy, które można złożyć",
+      "Wymień 3 zwierzęta na literę M",
+      "Wymień 3 owoce na literę P",
+      "Wymień 3 przedmioty na literę S",
+      "Wymień 3 potrawy obiadowe",
+      "Wymień 3 śniadania",
+      "Wymień 3 przekąski",
+      "Wymień 3 rzeczy w ogrodzie",
+      "Wymień 3 rzeczy w garażu",
+      "Wymień 3 sporty na świeżym powietrzu",
+      "Wymień 3 sporty halowe",
+      "Wymień 3 pojazdy ratunkowe",
+      "Wymień 3 zwierzęta, które mają ogon",
+      "Wymień 3 rzeczy miękkie jak poduszka",
+      "Wymień 3 rzeczy twarde jak kamień",
+      "Wymień 3 rodzaje zup",
+      "Wymień 3 rodzaje serów"
+    ];
+
+    // --- Audio (odblok przez tap) ---
+    let audioReady = false;
+    let audioCtx = null;
+    function initAudio(){
+      if (audioReady) return;
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) { audioReady = true; return; }
+      audioCtx = new Ctx();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.connect(g); g.connect(audioCtx.destination);
+      g.gain.value = 0.0001; o.start(); o.stop(audioCtx.currentTime + 0.005);
+      audioReady = true;
+    }
+    function beep(){
+      try{
+        if (!audioReady) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.connect(g); g.connect(audioCtx.destination);
+        o.type = 'square'; o.frequency.value = 880;
+        g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.2, audioCtx.currentTime + 0.01);
+        o.start();
+        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.10);
+        o.stop(audioCtx.currentTime + 0.11);
+      }catch(e){}
+    }
+
+    function vibrate(ms=120){ if (navigator.vibrate) navigator.vibrate(ms); }
+
+    // --- Stan gry ---
+    let shuffledQuestions = [];
+    let qIndex = -1;
+    let currentPlayer = 0;
+    let scores = new Array(players.length).fill(0);
+    let timeLeft = DURATION;
+    let ticking = null;
+    let inTurn = false;
+    let lastTick = null;
+
+    // --- Elementy ---
+    const elPlayers = document.getElementById('players');
+    const elCurrent = document.getElementById('currentPlayer');
+    const elQuestion = document.getElementById('question');
+    const elTimer = document.getElementById('timer');
+    const elTimeLeft = document.getElementById('timeLeft');
+    const elChips = document.getElementById('statusChips');
+    const btnOk = document.getElementById('btnOk');
+    const btnFail = document.getElementById('btnFail');
+    const btnNext = document.getElementById('btnNext');
+
+    // --- UI ---
+    function renderPlayers(){
+      elPlayers.innerHTML = players.map((p,i)=>`
+        <div class="player" data-i="${i}" aria-live="polite">
+          <div class="name">${p}</div>
+          <div class="score" id="score-${i}">${scores[i]} ⭐</div>
+        </div>
+      `).join('');
+      highlightCurrent();
+    }
+    function highlightCurrent(){
+      [...elPlayers.children].forEach((node, i)=>{
+        node.style.outline = i===currentPlayer ? "2px solid rgba(110,231,255,0.7)" : "none";
+        node.style.transform = i===currentPlayer ? "scale(1.02)" : "scale(1.0)";
+      });
+      elCurrent.textContent = `Tura: ${players[currentPlayer]}`;
+    }
+    function shuffle(array){
+      const a = array.slice();
+      for (let i=a.length-1;i>0;i--){
+        const j = Math.floor(Math.random()*(i+1));
+        [a[i],a[j]]=[a[j],a[i]];
+      }
+      return a;
+    }
+    function nextQuestion(){
+      if (shuffledQuestions.length===0 || qIndex>=shuffledQuestions.length-1){
+        shuffledQuestions = shuffle(questions);
+        qIndex = -1;
+      }
+      qIndex++;
+      elQuestion.textContent = shuffledQuestions[qIndex];
+    }
+    function setTimerVisual(){
+      const perc = (timeLeft / DURATION);
+      const deg = Math.max(0, 360 * perc);
+      elTimer.style.setProperty('--deg', deg+'deg');
+      elTimeLeft.textContent = Math.ceil(timeLeft);
+      elTimer.style.filter = (timeLeft <= 3) ? 'drop-shadow(0 0 12px rgba(255,107,107,0.6))':'none';
+    }
+
+    // --- Timer ---
+    function rAFLoop(ts){
+      if (!inTurn) return;
+      if (!lastTick) lastTick = ts;
+      const dt = (ts - lastTick) / 1000;
+      lastTick = ts;
+      timeLeft -= dt;
+      setTimerVisual();
+      if (Math.abs(timeLeft - 3) < 0.05) beep();
+      if (timeLeft <= 0){
+        timeLeft = 0; setTimerVisual();
+        endTurn(false, true);
+        return;
+      }
+      ticking = requestAnimationFrame(rAFLoop);
+    }
+
+    function startTurn(){
+      inTurn = true;
+      timeLeft = DURATION;
+      lastTick = null;
+      setTimerVisual();
+      nextQuestion();
+      elChips.innerHTML = `<span class="chip">Masz 10 sekund!</span>`;
+      btnOk.disabled = false;
+      btnFail.disabled = false;
+      if (ticking) cancelAnimationFrame(ticking);
+      ticking = requestAnimationFrame(rAFLoop);
+    }
+
+    function endTurn(success, timeOut=false){
+      if (!inTurn) return;
+      inTurn = false;
+      if (ticking){ cancelAnimationFrame(ticking); ticking = null; }
+      if (success){
+        scores[currentPlayer]++;
+        document.getElementById('score-'+currentPlayer).textContent = scores[currentPlayer] + " ⭐";
+        elChips.innerHTML = `<span class="chip" style="border-color:rgba(124,255,178,0.6);background:rgba(124,255,178,0.12)">+1 punkt!</span>`;
+        beep();
+      }else{
+        elChips.innerHTML = `<span class="chip" style="border-color:rgba(255,107,107,0.6);background:rgba(255,107,107,0.12)">${timeOut? "Czas minął!" : "Może następnym razem!"}</span>`;
+        vibrate(200);
+      }
+      btnOk.disabled = true;
+      btnFail.disabled = true;
+    }
+
+    function nextPlayer(){
+      initAudio();
+      if (inTurn){ endTurn(false); }
+      currentPlayer = (currentPlayer + 1) % players.length;
+      highlightCurrent();
+      startTurn();
+    }
+
+    // --- Zdarzenia (klik + dotyk) ---
+    function onTap(el, handler){
+      el.addEventListener('touchstart', (e)=>{ e.preventDefault(); handler(e); }, {passive:false});
+      el.addEventListener('click', handler, {passive:true});
+      el.addEventListener('pointerdown', handler, {passive:true});
+    }
+    onTap(btnOk, ()=>{ initAudio(); endTurn(true); });
+    onTap(btnFail, ()=>{ initAudio(); endTurn(false); });
+    onTap(btnNext, ()=>{ nextPlayer(); });
+
+    // Klawiatura (na desktopie)
+    window.addEventListener('keydown', (e)=>{
+      if (e.key==='Enter') nextPlayer();
+      if (e.key==='1') { initAudio(); endTurn(true); }
+      if (e.key==='0') { initAudio(); endTurn(false); }
+    });
+
+    // Pauza gdy karta w tle
+    document.addEventListener('visibilitychange', ()=>{
+      if (document.hidden && inTurn){ endTurn(false,true); }
+    });
+
+    // Start
+    renderPlayers();
+    setTimerVisual();
+  })();
+  </script>
+</body>
+</html>
